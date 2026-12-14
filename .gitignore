@@ -1,0 +1,14 @@
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# LambdaTest tunnel files
+lt.log
+ltcupdate
+.lambdatest/
+
+# OS
+.DS_Store
