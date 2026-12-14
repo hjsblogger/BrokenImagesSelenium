@@ -1,12 +1,13 @@
 using OpenQA.Selenium;
 using OpenQA.Selenium.Remote;
 using OpenQA.Selenium.Chrome;
+using OpenQA.Selenium.Firefox;
+using OpenQA.Selenium.Edge;
+using OpenQA.Selenium.Safari;
 using NUnit.Framework;
-using System.Threading;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using OpenQA.Selenium.Remote;
 using System;
 using System.Threading;
 using System.Net.Http;
@@ -33,21 +34,34 @@ namespace TestBrokenImages
         [SetUp]
         public void Init()
         {
-            String username = "user-name";
-            String accesskey = "access-key";
+            String username = Environment.GetEnvironmentVariable("LT_USERNAME");
+            String accesskey = Environment.GetEnvironmentVariable("LT_ACCESS_KEY");
             String gridURL = "@hub.lambdatest.com/wd/hub";
 
-            DesiredCapabilities capabilities = new DesiredCapabilities();
+            DriverOptions options = browser.ToLower() switch
+            {
+                "chrome" => new ChromeOptions(),
+                "firefox" => new FirefoxOptions(),
+                "edge" => new EdgeOptions(),
+                "safari" => new SafariOptions(),
+                _ => throw new ArgumentException("Unsupported browser: " + browser)
+            };
+            options.BrowserVersion = version;
+            options.PlatformName = os;
 
-            capabilities.SetCapability("user", username);
-            capabilities.SetCapability("accessKey", accesskey);
-            capabilities.SetCapability("browserName", browser);
-            capabilities.SetCapability("version", version);
-            capabilities.SetCapability("platform", os);
-            capabilities.SetCapability("build", "[C#] Finding broken images on a webpage using Selenium");
-            capabilities.SetCapability("name", "[C#] Finding broken images on a webpage using Selenium");
+            var ltOptions = new Dictionary<string, object>
+            {
+                { "username", username },
+                { "accessKey", accesskey },
+                { "build", "[C#] Finding broken images on a webpage using Selenium" },
+                { "name", "[C#] Finding broken images on a webpage using Selenium" },
+                { "w3c", true },
+                { "tunnel", true },
+                { "tunnelName", "esb-tunnel" }
+            };
+            options.AddAdditionalOption("LT:Options", ltOptions);
 
-            driver = new RemoteWebDriver(new Uri("https://" + username + ":" + accesskey + gridURL), capabilities, TimeSpan.FromSeconds(600));
+            driver = new RemoteWebDriver(new Uri("https://" + username + ":" + accesskey + gridURL), options.ToCapabilities(), TimeSpan.FromSeconds(600));
 
             System.Threading.Thread.Sleep(2000);
         }
@@ -67,16 +81,16 @@ namespace TestBrokenImages
                 try
                 {
                     /* Get the URI */
-                    HttpResponseMessage response = await client.GetAsync(img.GetAttribute("src"));
+                    HttpResponseMessage response = await client.GetAsync(img.GetDomProperty("src"));
                     /* Reference - https://docs.microsoft.com/en-us/dotnet/api/system.net.httpwebresponse.statuscode?view=netcore-3.1 */
                     if (response.StatusCode == HttpStatusCode.OK)
                     {
-                        System.Console.WriteLine("Image at the link " + img.GetAttribute("src") + " is OK, status is "
+                        System.Console.WriteLine("Image at the link " + img.GetDomProperty("src") + " is OK, status is "
                                 + response.StatusCode);
                     }
                     else
                     {
-                        System.Console.WriteLine("Image at the link " + img.GetAttribute("src") + " is Broken, status is "
+                        System.Console.WriteLine("Image at the link " + img.GetDomProperty("src") + " is Broken, status is "
                                 + response.StatusCode);
                         broken_images++;
                     }
